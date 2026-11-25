@@ -855,16 +855,16 @@ public class CapeLibraryStore: ObservableObject {
     public static let autoHelperDisabledKey = "MCDisableAutoLoginHelper"
     
     public static func resolveHelperBinaryPath() -> String? {
-        let installedAppHelper = "/Applications/CapeFlow.app/Contents/MacOS/capeflow"
+        let installedAppHelper = "/Applications/CapeFlow.app/Contents/MacOS/capeflow-cli"
         if FileManager.default.isExecutableFile(atPath: installedAppHelper) {
             return installedAppHelper
         }
-        if let bundled = Bundle.main.executableURL?.deletingLastPathComponent().appendingPathComponent("capeflow").path,
+        if let bundled = Bundle.main.executableURL?.deletingLastPathComponent().appendingPathComponent("capeflow-cli").path,
            FileManager.default.isExecutableFile(atPath: bundled) {
             return bundled
         }
         let arg0 = URL(fileURLWithPath: ProcessInfo.processInfo.arguments[0]).standardizedFileURL.path
-        if arg0.hasSuffix("/capeflow") && FileManager.default.isExecutableFile(atPath: arg0) {
+        if arg0.hasSuffix("/capeflow-cli") && FileManager.default.isExecutableFile(atPath: arg0) {
             return arg0
         }
         return nil
@@ -885,7 +885,7 @@ public class CapeLibraryStore: ObservableObject {
     
     public static func installHelper() throws {
         guard let helperBinary = resolveHelperBinaryPath() else {
-            throw CapeManagerError.createFailed("Could not locate capeflow helper binary.")
+            throw CapeManagerError.createFailed("Could not locate capeflow-cli helper binary.")
         }
         
         // Clean up legacy MousecapeSafe LaunchAgent if migrating to CapeFlow

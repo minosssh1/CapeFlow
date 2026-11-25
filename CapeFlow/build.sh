@@ -3,17 +3,20 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 SAFE_DIR="$ROOT_DIR/CapeFlow"
+BUILD_DIR="$ROOT_DIR/build"
 APP_BUNDLE="$ROOT_DIR/CapeFlow.app"
 ICONSET_SRC="$ROOT_DIR/Mousecape/Mousecape/Images.xcassets/AppIcon.appiconset"
 
-echo "🔨 1/4 Building capeflow (Swift CLI & Helper Daemon)..."
+mkdir -p "$BUILD_DIR"
+
+echo "🔨 1/4 Building capeflow-cli (Swift CLI & Helper Daemon)..."
 swiftc -O \
     -framework Cocoa \
     -framework CoreGraphics \
     -framework SystemConfiguration \
     "$SAFE_DIR/Core/"*.swift \
     "$SAFE_DIR/CLI/main.swift" \
-    -o "$ROOT_DIR/capeflow"
+    -o "$BUILD_DIR/capeflow-cli"
 
 echo "🔨 2/4 Building CapeFlow.app (SwiftUI/AppKit GUI Application)..."
 rm -rf "$APP_BUNDLE"
@@ -29,7 +32,7 @@ swiftc -O -parse-as-library \
     "$SAFE_DIR/GUI/"*.swift \
     -o "$APP_BUNDLE/Contents/MacOS/CapeFlow"
 
-cp "$ROOT_DIR/capeflow" "$APP_BUNDLE/Contents/MacOS/capeflow"
+cp "$BUILD_DIR/capeflow-cli" "$APP_BUNDLE/Contents/MacOS/capeflow-cli"
 
 # Generate AppIcon.icns if source icons exist
 if [[ -d "$ICONSET_SRC" ]]; then
@@ -119,7 +122,7 @@ clang -O2 -fstack-protector-strong -D_FORTIFY_SOURCE=2 -fno-objc-arc -fobjc-weak
     -I"$ROOT_DIR/Mousecape/mousecloak/vendor/GBCli" \
     "$ROOT_DIR/Mousecape/mousecloak/"*.m \
     "$ROOT_DIR/Mousecape/mousecloak/vendor/GBCli/"*.m \
-    -o "$ROOT_DIR/mousecloak"
+    -o "$BUILD_DIR/mousecloak"
 
 clang -O2 -fstack-protector-strong -D_FORTIFY_SOURCE=2 -fno-objc-arc -fobjc-weak \
     -include "$ROOT_DIR/Mousecape/mousecloak/mousecloak-Prefix.pch" \
@@ -137,14 +140,14 @@ clang -O2 -fstack-protector-strong -D_FORTIFY_SOURCE=2 -fno-objc-arc -fobjc-weak
     "$ROOT_DIR/Mousecape/mousecloak/MCPrefs.m" \
     "$ROOT_DIR/Mousecape/mousecloak/MCDefs.m" \
     "$ROOT_DIR/Mousecape/mousecloak/NSBitmapImageRep+ColorSpace.m" \
-    -o "$ROOT_DIR/mousecloakHelper"
+    -o "$BUILD_DIR/mousecloakHelper"
 
 echo "🔐 4/4 Applying Ad-Hoc Hardened Runtime code signatures..."
-codesign --force --sign - --options runtime "$ROOT_DIR/capeflow"
-codesign --force --sign - --options runtime "$ROOT_DIR/mousecloak"
-codesign --force --sign - --options runtime "$ROOT_DIR/mousecloakHelper"
+codesign --force --sign - --options runtime "$BUILD_DIR/capeflow-cli"
+codesign --force --sign - --options runtime "$BUILD_DIR/mousecloak"
+codesign --force --sign - --options runtime "$BUILD_DIR/mousecloakHelper"
 codesign --force --deep --sign - --options runtime "$APP_BUNDLE"
 
 echo "✅ All builds complete!"
-ls -lh "$ROOT_DIR/capeflow" "$ROOT_DIR/mousecloak" "$ROOT_DIR/mousecloakHelper"
+ls -lh "$BUILD_DIR/capeflow-cli" "$BUILD_DIR/mousecloak" "$BUILD_DIR/mousecloakHelper"
 ls -ld "$APP_BUNDLE"

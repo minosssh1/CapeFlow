@@ -72,7 +72,7 @@ Running unpatched legacy Mousecape on modern macOS introduces several frustratin
 | 🔄 **True Reboot Persistence** | `Aqua` LaunchAgent with `AnyHost` preference sync plus reactive listeners for login, wake, screen unlock, and display changes. |
 | 📐 **Curated Swiss Specimen Grid UI** | Asymmetric two-pane catalogue + auto-luminance contrast specimen (`AUTO \| LIGHT \| DARK \| GRID`) and a live `NSCursor` hover testbed. |
 | 🎯 **HiDPI Sprite Editor (1x–10x)** | Full inspection & editing of animated sprite sheets (up to 24 frames), precision `HotSpot` crosshairs, and Left-Handed pointer mirroring. |
-| 💻 **Hardened CLI (`capeflow`)** | Full CLI support for applying, dumping system cursors, exporting PNGs, scaling, and batch directory conversion. |
+| 💻 **Hardened CLI (`capeflow-cli`)** | Full CLI support for applying, dumping system cursors, exporting PNGs, scaling, and batch directory conversion. |
 | 🔋 **0.0% Idle CPU** | Event-driven CoreGraphics / NSWorkspace observers with zero background timer polling. |
 
 ---

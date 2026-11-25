@@ -1,6 +1,6 @@
 //
 //  main.swift
-//  capeflow (CLI & Background Helper Daemon)
+//  capeflow-cli (CLI & Background Helper Daemon)
 //
 //  Memory-safe, hardened drop-in replacement for mousecloak and mousecloakHelper.
 //
@@ -11,7 +11,7 @@ let version = "2.1.0"
 
 func printHelp() {
     print("""
-    \u{001B}[1;37mcapeflow v\(version)\u{001B}[0m
+    \u{001B}[1;37mcapeflow-cli v\(version)\u{001B}[0m
     Fully hardened, memory-safe cursor manager for macOS.
 
     \u{001B}[1mAPPLYING CAPES\u{001B}[0m
@@ -147,7 +147,7 @@ func runCLI() {
     }
     
     if !suppressCopyright {
-        print("\u{001B}[1;37mcapeflow v\(version)\u{001B}[0m")
+        print("\u{001B}[1;37mCapeFlow CLI v\(version)\u{001B}[0m")
     }
     
     let commandsCount = [

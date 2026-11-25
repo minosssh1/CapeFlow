@@ -50,6 +50,7 @@ CLAUDE.md
 *.zip
 *.dmg
 capeflow
+capeflow-cli
 mousecape-safe
 mousecloak
 mousecloakHelper
