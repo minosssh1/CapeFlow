@@ -318,7 +318,7 @@ func renderApplyAndPersistGIF(lang: Language, outputPath: String) {
     let h = 440
     let frames = 90 // 3.6s loop @ 25fps
 
-    let title = (lang == .ru) ? "MousecapeSafe — Мгновенная смена курсора" : "MousecapeSafe — Instant Cursor Themes"
+    let title = (lang == .ru) ? "CapeFlow — Мгновенная смена курсора" : "CapeFlow — Instant Cursor Themes"
     let subtitle = (lang == .ru)
         ? "Swiss Specimen UI • Работает после смены окон и перезагрузки macOS"
         : "Swiss Specimen UI • Survives window switches & macOS reboots"
@@ -343,7 +343,7 @@ func renderApplyAndPersistGIF(lang: Language, outputPath: String) {
 
         // LEFT CARD: Mini Swiss UI showing theme click -> apply -> cursor morph
         let appRect = CGRect(x: leftCard.minX + 18, y: leftCard.minY + 48, width: leftCard.width - 36, height: 246)
-        DrawUtils.drawMockMacWindow(ctx: ctx, rect: appRect, title: "MousecapeSafe")
+        DrawUtils.drawMockMacWindow(ctx: ctx, rect: appRect, title: "CapeFlow")
 
         let row1 = CGRect(x: appRect.minX + 10, y: appRect.maxY - 68, width: appRect.width - 20, height: 34)
         let row2 = CGRect(x: appRect.minX + 10, y: appRect.maxY - 106, width: appRect.width - 20, height: 34)
@@ -458,7 +458,7 @@ func renderZipImportGIF(lang: Language, outputPath: String) {
     let h = 440
     let frames = 90
 
-    let title = (lang == .ru) ? "MousecapeSafe — Конвертер ZIP и папок" : "MousecapeSafe — ZIP & Folder Auto-Converter"
+    let title = (lang == .ru) ? "CapeFlow — Конвертер ZIP и папок" : "CapeFlow — ZIP & Folder Auto-Converter"
     let subtitle = (lang == .ru)
         ? "Перетащите любой архив Windows курсоров (.cur / .ani / .inf) и примените сразу"
         : "Drop any Windows cursor archive (.cur / .ani / .inf) and apply in one click"
@@ -589,7 +589,7 @@ let fm = FileManager.default
 let scriptDir = URL(fileURLWithPath: CommandLine.arguments[0]).deletingLastPathComponent()
 let projectRoot: URL = {
     let cwd = URL(fileURLWithPath: fm.currentDirectoryPath)
-    if fm.fileExists(atPath: cwd.appendingPathComponent("MousecapeSafe").path) { return cwd }
+    if fm.fileExists(atPath: cwd.appendingPathComponent("CapeFlow").path) { return cwd }
     return scriptDir.deletingLastPathComponent().deletingLastPathComponent()
 }()
 let assetsDir = projectRoot.appendingPathComponent("assets")
@@ -599,4 +599,4 @@ renderApplyAndPersistGIF(lang: .ru, outputPath: assetsDir.appendingPathComponent
 renderApplyAndPersistGIF(lang: .en, outputPath: assetsDir.appendingPathComponent("demo_apply_persist_en.gif").path)
 renderZipImportGIF(lang: .ru, outputPath: assetsDir.appendingPathComponent("demo_zip_import_ru.gif").path)
 renderZipImportGIF(lang: .en, outputPath: assetsDir.appendingPathComponent("demo_zip_import_en.gif").path)
-print("🎉 All MousecapeSafe GIFs generated successfully!")
+print("🎉 All CapeFlow GIFs generated successfully!")

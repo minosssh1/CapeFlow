@@ -518,7 +518,7 @@ public class CapeManager {
             }
         }
         
-        guard let store = SCDynamicStoreCreate(nil, "com.mousecape.safe.ConsoleUser" as CFString, storeCallback, nil) else {
+        guard let store = SCDynamicStoreCreate(nil, "com.capeflow.ConsoleUser" as CFString, storeCallback, nil) else {
             print("❌ Failed to initialize SCDynamicStore listener")
             return
         }
@@ -638,7 +638,7 @@ public class CapeLibraryStore: ObservableObject {
     @Published public var newlyImportedPackageToApply: SafeCapePackage? = nil
     @Published public var importedPackagesCount: Int = 1
     
-    public static let helperLabel = "com.mousecape.safe.helper"
+    public static let helperLabel = "com.capeflow.helper"
     public static var launchAgentURL: URL {
         FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent("Library/LaunchAgents/\(helperLabel).plist")
@@ -855,16 +855,16 @@ public class CapeLibraryStore: ObservableObject {
     public static let autoHelperDisabledKey = "MCDisableAutoLoginHelper"
     
     public static func resolveHelperBinaryPath() -> String? {
-        let installedAppHelper = "/Applications/MousecapeSafe.app/Contents/MacOS/mousecape-safe"
+        let installedAppHelper = "/Applications/CapeFlow.app/Contents/MacOS/capeflow"
         if FileManager.default.isExecutableFile(atPath: installedAppHelper) {
             return installedAppHelper
         }
-        if let bundled = Bundle.main.executableURL?.deletingLastPathComponent().appendingPathComponent("mousecape-safe").path,
+        if let bundled = Bundle.main.executableURL?.deletingLastPathComponent().appendingPathComponent("capeflow").path,
            FileManager.default.isExecutableFile(atPath: bundled) {
             return bundled
         }
         let arg0 = URL(fileURLWithPath: ProcessInfo.processInfo.arguments[0]).standardizedFileURL.path
-        if arg0.hasSuffix("/mousecape-safe") && FileManager.default.isExecutableFile(atPath: arg0) {
+        if arg0.hasSuffix("/capeflow") && FileManager.default.isExecutableFile(atPath: arg0) {
             return arg0
         }
         return nil
@@ -885,7 +885,21 @@ public class CapeLibraryStore: ObservableObject {
     
     public static func installHelper() throws {
         guard let helperBinary = resolveHelperBinaryPath() else {
-            throw CapeManagerError.createFailed("Could not locate mousecape-safe helper binary.")
+            throw CapeManagerError.createFailed("Could not locate capeflow helper binary.")
+        }
+        
+        // Clean up legacy MousecapeSafe LaunchAgent if migrating to CapeFlow
+        let legacyLabel = "com.mousecape.safe.helper"
+        let legacyPlist = launchAgentURL.deletingLastPathComponent().appendingPathComponent("\(legacyLabel).plist")
+        if FileManager.default.fileExists(atPath: legacyPlist.path) {
+            let cleanTask = Process()
+            cleanTask.executableURL = URL(fileURLWithPath: "/bin/launchctl")
+            cleanTask.arguments = ["bootout", "gui/\(getuid())/\(legacyLabel)"]
+            cleanTask.standardOutput = Pipe()
+            cleanTask.standardError = Pipe()
+            try? cleanTask.run()
+            cleanTask.waitUntilExit()
+            try? FileManager.default.removeItem(at: legacyPlist)
         }
         if isHelperActiveAndUpToDate() {
             // Ensure it is bootstrapped in the current GUI session
@@ -904,7 +918,7 @@ public class CapeLibraryStore: ObservableObject {
         
         let logsDir = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs", isDirectory: true)
         try? FileManager.default.createDirectory(at: logsDir, withIntermediateDirectories: true)
-        let logFile = logsDir.appendingPathComponent("MousecapeSafeHelper.log").path
+        let logFile = logsDir.appendingPathComponent("CapeFlowHelper.log").path
         
         let plist: [String: Any] = [
             "Label": helperLabel,

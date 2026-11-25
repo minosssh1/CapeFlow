@@ -245,7 +245,7 @@ public struct CapeEditorView: View {
         }
         .navigationTitle("\(vm.draftPackage.name)\(vm.isDirty ? " — Edited" : "")")
         .frame(minWidth: 860, minHeight: 580)
-        .alert("MousecapeSafe", isPresented: Binding(
+        .alert("CapeFlow", isPresented: Binding(
             get: { vm.alertMessage != nil },
             set: { if !$0 { vm.alertMessage = nil } }
         )) {

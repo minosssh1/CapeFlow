@@ -49,6 +49,7 @@ CLAUDE.md
 *.app/
 *.zip
 *.dmg
+capeflow
 mousecape-safe
 mousecloak
 mousecloakHelper

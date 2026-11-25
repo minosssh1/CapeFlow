@@ -2,20 +2,20 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-SAFE_DIR="$ROOT_DIR/MousecapeSafe"
-APP_BUNDLE="$ROOT_DIR/MousecapeSafe.app"
+SAFE_DIR="$ROOT_DIR/CapeFlow"
+APP_BUNDLE="$ROOT_DIR/CapeFlow.app"
 ICONSET_SRC="$ROOT_DIR/Mousecape/Mousecape/Images.xcassets/AppIcon.appiconset"
 
-echo "🔨 1/4 Building mousecape-safe (Swift CLI & Helper Daemon)..."
+echo "🔨 1/4 Building capeflow (Swift CLI & Helper Daemon)..."
 swiftc -O \
     -framework Cocoa \
     -framework CoreGraphics \
     -framework SystemConfiguration \
     "$SAFE_DIR/Core/"*.swift \
     "$SAFE_DIR/CLI/main.swift" \
-    -o "$ROOT_DIR/mousecape-safe"
+    -o "$ROOT_DIR/capeflow"
 
-echo "🔨 2/4 Building MousecapeSafe.app (SwiftUI/AppKit GUI Application)..."
+echo "🔨 2/4 Building CapeFlow.app (SwiftUI/AppKit GUI Application)..."
 rm -rf "$APP_BUNDLE"
 mkdir -p "$APP_BUNDLE/Contents/MacOS" "$APP_BUNDLE/Contents/Resources"
 
@@ -27,13 +27,13 @@ swiftc -O -parse-as-library \
     -framework UniformTypeIdentifiers \
     "$SAFE_DIR/Core/"*.swift \
     "$SAFE_DIR/GUI/"*.swift \
-    -o "$APP_BUNDLE/Contents/MacOS/MousecapeSafe"
+    -o "$APP_BUNDLE/Contents/MacOS/CapeFlow"
 
-cp "$ROOT_DIR/mousecape-safe" "$APP_BUNDLE/Contents/MacOS/mousecape-safe"
+cp "$ROOT_DIR/capeflow" "$APP_BUNDLE/Contents/MacOS/capeflow"
 
 # Generate AppIcon.icns if source icons exist
 if [[ -d "$ICONSET_SRC" ]]; then
-    TMP_ICONSET="/tmp/MousecapeSafe.iconset"
+    TMP_ICONSET="/tmp/CapeFlow.iconset"
     rm -rf "$TMP_ICONSET"
     mkdir -p "$TMP_ICONSET"
     cp "$ICONSET_SRC/Mousecape-10 (dragged).png" "$TMP_ICONSET/icon_16x16.png" 2>/dev/null || true
@@ -58,15 +58,15 @@ cat > "$APP_BUNDLE/Contents/Info.plist" << 'EOF'
     <key>CFBundleDevelopmentRegion</key>
     <string>en</string>
     <key>CFBundleExecutable</key>
-    <string>MousecapeSafe</string>
+    <string>CapeFlow</string>
     <key>CFBundleIconFile</key>
     <string>AppIcon</string>
     <key>CFBundleIdentifier</key>
-    <string>com.mousecape.safe.app</string>
+    <string>com.minosssh1.capeflow</string>
     <key>CFBundleInfoDictionaryVersion</key>
     <string>6.0</string>
     <key>CFBundleName</key>
-    <string>MousecapeSafe</string>
+    <string>CapeFlow</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
@@ -140,11 +140,11 @@ clang -O2 -fstack-protector-strong -D_FORTIFY_SOURCE=2 -fno-objc-arc -fobjc-weak
     -o "$ROOT_DIR/mousecloakHelper"
 
 echo "🔐 4/4 Applying Ad-Hoc Hardened Runtime code signatures..."
-codesign --force --sign - --options runtime "$ROOT_DIR/mousecape-safe"
+codesign --force --sign - --options runtime "$ROOT_DIR/capeflow"
 codesign --force --sign - --options runtime "$ROOT_DIR/mousecloak"
 codesign --force --sign - --options runtime "$ROOT_DIR/mousecloakHelper"
 codesign --force --deep --sign - --options runtime "$APP_BUNDLE"
 
 echo "✅ All builds complete!"
-ls -lh "$ROOT_DIR/mousecape-safe" "$ROOT_DIR/mousecloak" "$ROOT_DIR/mousecloakHelper"
+ls -lh "$ROOT_DIR/capeflow" "$ROOT_DIR/mousecloak" "$ROOT_DIR/mousecloakHelper"
 ls -ld "$APP_BUNDLE"

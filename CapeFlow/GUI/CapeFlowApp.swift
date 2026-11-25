@@ -1,8 +1,8 @@
 //
-//  MousecapeSafeApp.swift
-//  MousecapeSafe
+//  CapeFlowApp.swift
+//  CapeFlow
 //
-//  Main macOS GUI Application preserving all features of Mousecape.app in memory-safe Swift.
+//  Main macOS GUI Application in memory-safe Swift.
 //
 
 import SwiftUI
@@ -46,14 +46,14 @@ public class SafeAppDelegate: NSObject, NSApplicationDelegate {
 }
 
 @main
-public struct MousecapeSafeApp: App {
+public struct CapeFlowApp: App {
     @NSApplicationDelegateAdaptor(SafeAppDelegate.self) var appDelegate
     @ObservedObject private var store = CapeLibraryStore()
     
     public init() {}
     
     public var body: some Scene {
-        WindowGroup("MousecapeSafe") {
+        WindowGroup("CapeFlow") {
             LibraryView(store: store)
                 .onAppear {
                     appDelegate.store = store

@@ -1,6 +1,6 @@
 //
 //  render_screenshots.swift
-//  Renders real pixel-accurate AppKit/SwiftUI screenshots of MousecapeSafe's windows
+//  Renders real pixel-accurate AppKit/SwiftUI screenshots of CapeFlow's windows
 //  by hosting them inside real offscreen NSWindows and flushing layout + display passes.
 //
 
@@ -158,7 +158,7 @@ struct ScreenshotGeneratorMain {
         try? FileManager.default.createDirectory(at: outDir, withIntermediateDirectories: true)
 
         // 1. Real LibraryView Screenshot
-        let libWindow = WindowShowcaseFrame(title: "MousecapeSafe", toolbarKind: .library) {
+        let libWindow = WindowShowcaseFrame(title: "CapeFlow", toolbarKind: .library) {
             LibraryView(store: store)
         }
         captureViewViaNSWindow(view: libWindow, width: 880, height: 555, path: outDir.appendingPathComponent("library_main.png").path)
@@ -176,7 +176,7 @@ struct ScreenshotGeneratorMain {
         }
 
         // 3. Real PreferencesView Screenshot
-        let prefsWindow = WindowShowcaseFrame(title: "MousecapeSafe Settings", toolbarKind: .settings) {
+        let prefsWindow = WindowShowcaseFrame(title: "CapeFlow Settings", toolbarKind: .settings) {
             PreferencesView(store: store)
         }
         captureViewViaNSWindow(view: prefsWindow, width: 548, height: 505, path: outDir.appendingPathComponent("preferences.png").path)

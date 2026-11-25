@@ -3,16 +3,16 @@ set -euo pipefail
 
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(dirname "$DIR")"
-VOL_NAME="MousecapeSafe"
-RW_DMG="/tmp/MousecapeSafe-rw.dmg"
-FINAL_DMG="${1:-$PROJECT_DIR/build/MousecapeSafe-Installer.dmg}"
+VOL_NAME="CapeFlow"
+RW_DMG="/tmp/CapeFlow-rw.dmg"
+FINAL_DMG="${1:-$PROJECT_DIR/build/CapeFlow-Installer.dmg}"
 mkdir -p "$(dirname "$FINAL_DMG")"
 MOUNT_DIR="/Volumes/$VOL_NAME"
-APP_SRC="${2:-$PROJECT_DIR/MousecapeSafe.app}"
+APP_SRC="${2:-$PROJECT_DIR/CapeFlow.app}"
 
 if [ ! -d "$APP_SRC" ]; then
     echo "❌ App bundle not found at $APP_SRC. Building first..."
-    "$PROJECT_DIR/MousecapeSafe/build.sh"
+    "$PROJECT_DIR/CapeFlow/build.sh"
 fi
 
 hdiutil detach "$MOUNT_DIR" 2>/dev/null || true
@@ -25,14 +25,14 @@ echo "2. Mounting image..."
 hdiutil attach "$RW_DMG" -readwrite -nobrowse >/dev/null
 sleep 1
 
-echo "3. Copying MousecapeSafe.app and Applications link..."
-cp -R "$APP_SRC" "$MOUNT_DIR/MousecapeSafe.app"
+echo "3. Copying CapeFlow.app and Applications link..."
+cp -R "$APP_SRC" "$MOUNT_DIR/CapeFlow.app"
 ln -s /Applications "$MOUNT_DIR/Applications"
 
 echo "4. Setting clean Finder layout..."
 osascript << 'APPLESCRIPT' || true
 tell application "Finder"
-    tell disk "MousecapeSafe"
+    tell disk "CapeFlow"
         open
         delay 1
         set current view of container window to icon view
@@ -42,7 +42,7 @@ tell application "Finder"
         set theViewOptions to the icon view options of container window
         set arrangement of theViewOptions to not arranged
         set icon size of theViewOptions to 104
-        set position of item "MousecapeSafe.app" of container window to {165, 175}
+        set position of item "CapeFlow.app" of container window to {165, 175}
         set position of item "Applications" of container window to {415, 175}
         update without registering applications
         delay 1

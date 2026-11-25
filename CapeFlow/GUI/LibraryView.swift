@@ -147,7 +147,7 @@ public struct LibraryView: View {
                 .padding(24)
             }
         }
-        .alert("MousecapeSafe", isPresented: Binding(
+        .alert("CapeFlow", isPresented: Binding(
             get: { vm.alertMessage != nil || store.lastError != nil },
             set: { if !$0 { vm.alertMessage = nil; store.lastError = nil } }
         )) {
