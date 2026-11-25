@@ -1,0 +1,58 @@
+name: Build & Attach Release DMG
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/release.yml'
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to attach DMG to (e.g. v1.0.0)'
+        required: true
+        default: 'v1.0.0'
+
+permissions:
+  contents: write
+
+jobs:
+  build-dmg:
+    runs-on: macos-15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build CapeFlow
+        run: ./CapeFlow/build.sh
+
+      - name: Build CapeFlow-Installer.dmg
+        env:
+          CI: 'true'
+        run: ./scripts/build-dmg.sh ./build/CapeFlow-Installer.dmg ./CapeFlow.app
+
+      - name: Attach DMG to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            TAG="${GITHUB_REF_NAME}"
+            if gh release view "$TAG" >/dev/null 2>&1; then
+              gh release upload "$TAG" ./build/CapeFlow-Installer.dmg --clobber
+            else
+              gh release create "$TAG" ./build/CapeFlow-Installer.dmg \
+                --title "CapeFlow ${TAG#v}" \
+                --generate-notes
+            fi
+          elif [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
+            TAG="${{ github.event.inputs.tag }}"
+            gh release upload "$TAG" ./build/CapeFlow-Installer.dmg --clobber
+          else
+            # Backfill v1.0.0 automatically if DMG asset is missing
+            ASSETS="$(gh release view v1.0.0 --json assets -q '.assets[].name' 2>/dev/null || true)"
+            if ! echo "$ASSETS" | grep -q "CapeFlow-Installer.dmg"; then
+              gh release upload v1.0.0 ./build/CapeFlow-Installer.dmg --clobber
+            fi
+          fi

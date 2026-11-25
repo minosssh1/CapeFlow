@@ -29,6 +29,7 @@ echo "3. Copying CapeFlow.app and Applications link..."
 cp -R "$APP_SRC" "$MOUNT_DIR/CapeFlow.app"
 ln -s /Applications "$MOUNT_DIR/Applications"
 
+if [ -z "${CI:-}" ]; then
 echo "4. Setting clean Finder layout..."
 osascript << 'APPLESCRIPT' || true
 tell application "Finder"
@@ -50,6 +51,7 @@ tell application "Finder"
     end tell
 end tell
 APPLESCRIPT
+fi
 
 echo "5. Finalizing DMG..."
 sync
