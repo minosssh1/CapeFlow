@@ -28,7 +28,7 @@ NSError *createCape(NSString *input, NSString *output, BOOL convert) {
                                                                                                  NSLocalizedFailureReasonErrorKey: NSLocalizedString(@"Unabled to create a cape from the directory specified.", nil) }];
     }
     
-    if (![cape writeToFile:output atomically:NO]) {
+    if (![cape writeToFile:output atomically:YES]) {
         return [NSError errorWithDomain:MCErrorDomain code:MCErrorWriteFailCode userInfo:@{
                                                                                            NSLocalizedDescriptionKey: NSLocalizedString(@"Failed to create cape file", nil),
                                                                                            NSLocalizedFailureReasonErrorKey: [NSString stringWithFormat: NSLocalizedString(@"The destination, %@, is not writable.", nil), output] }];
@@ -163,6 +163,8 @@ NSDictionary *createCapeFromMightyMouse(NSDictionary *mightyMouse, NSDictionary 
         NSString *customKey = info[@"Custom Key"];
         
         NSDictionary *data = cursorData[customKey];
+        if (![data isKindOfClass:[NSDictionary class]])
+            continue;
         
         NSNumber *bpp   = data[@"BitsPerPixel"];
         NSNumber *bps   = data[@"BitsPerSample"];
@@ -177,27 +179,54 @@ NSDictionary *createCapeFromMightyMouse(NSDictionary *mightyMouse, NSDictionary 
         NSNumber *wide  = data[@"PixelsWide"];
         NSNumber *high  = data[@"PixelsHigh"];
         
+        if (![rawData isKindOfClass:[NSData class]] ||
+            ![wide respondsToSelector:@selector(integerValue)] ||
+            ![high respondsToSelector:@selector(integerValue)] ||
+            ![fc respondsToSelector:@selector(integerValue)]) {
+            continue;
+        }
+
+        NSInteger w = wide.integerValue;
+        NSInteger h = high.integerValue;
+        NSInteger frames = fc.integerValue;
+        if (w <= 0 || w > 1024 || h <= 0 || h > 1024 || frames < 1 || frames > 24) {
+            continue;
+        }
+
+        NSInteger totalHeight = h * frames;
+        NSInteger rowBytes = bpr.integerValue;
+        if (rowBytes <= 0 || rawData.length < (NSUInteger)(rowBytes * totalHeight)) {
+            continue;
+        }
+        
         unsigned char *bytes = (unsigned char*)rawData.bytes;
         
-        NSBitmapImageRep *rep = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:&bytes
-                                                                        pixelsWide:wide.integerValue
-                                                                        pixelsHigh:high.integerValue * fc.integerValue
+        NSBitmapImageRep *rep = [[[NSBitmapImageRep alloc] initWithBitmapDataPlanes:&bytes
+                                                                        pixelsWide:w
+                                                                        pixelsHigh:totalHeight
                                                                      bitsPerSample:bps.integerValue
                                                                    samplesPerPixel:spp.integerValue
                                                                           hasAlpha:YES
                                                                           isPlanar:NO
                                                                     colorSpaceName:NSCalibratedRGBColorSpace
-                                                                      bitmapFormat:NSAlphaFirstBitmapFormat | kCGBitmapByteOrder32Big
-                                                                       bytesPerRow:bpr.integerValue
-                                                                      bitsPerPixel:bpp.integerValue];
+                                                                      bitmapFormat:NSBitmapFormatAlphaFirst | kCGBitmapByteOrder32Big
+                                                                       bytesPerRow:rowBytes
+                                                                      bitsPerPixel:bpp.integerValue] autorelease];
         
-        currentCursor[MCCursorDictionaryRepresentationsKey] = @[ [rep.ensuredSRGBSpace TIFFRepresentationUsingCompression:NSTIFFCompressionLZW factor:1.0] ];
+        if (!rep)
+            continue;
+
+        NSData *repData = [rep.ensuredSRGBSpace TIFFRepresentationUsingCompression:NSTIFFCompressionLZW factor:1.0];
+        if (!repData)
+            continue;
+
+        currentCursor[MCCursorDictionaryRepresentationsKey] = @[ repData ];
         currentCursor[MCCursorDictionaryPointsWideKey]      = wide;
         currentCursor[MCCursorDictionaryPointsHighKey]      = high;
-        currentCursor[MCCursorDictionaryHotSpotXKey]        = hotX;
-        currentCursor[MCCursorDictionaryHotSpotYKey]        = hotY;
+        currentCursor[MCCursorDictionaryHotSpotXKey]        = hotX ?: @0;
+        currentCursor[MCCursorDictionaryHotSpotYKey]        = hotY ?: @0;
         currentCursor[MCCursorDictionaryFrameCountKey]      = fc;
-        currentCursor[MCCursorDictionaryFrameDuratiomKey]   = fd;
+        currentCursor[MCCursorDictionaryFrameDuratiomKey]   = fd ?: @1.0;
         
         convertedCursors[key] = currentCursor;
     }
@@ -322,11 +351,33 @@ BOOL dumpCursorsToFile(NSString *path, BOOL (^progress)(NSUInteger current, NSUI
     CGSSetCursorScale(CGSMainConnectionID(), originalScale);
     CGSShowCursor(CGSMainConnectionID());
     
-    return [cape writeToFile:path atomically:NO];
+    return [cape writeToFile:path atomically:YES];
+}
+
+static NSString *safeFileName(NSString *input) {
+    if (!input || input.length == 0) {
+        return @"unnamed";
+    }
+    NSMutableString *safe = [NSMutableString string];
+    NSCharacterSet *safeChars = [NSCharacterSet characterSetWithCharactersInString:@"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-"];
+    for (NSUInteger i = 0; i < input.length; i++) {
+        unichar c = [input characterAtIndex:i];
+        if ([safeChars characterIsMember:c]) {
+            [safe appendFormat:@"%C", c];
+        } else {
+            [safe appendString:@"_"];
+        }
+    }
+    while ([safe hasPrefix:@"."] || [safe hasPrefix:@"-"]) {
+        [safe deleteCharactersInRange:NSMakeRange(0, 1)];
+    }
+    return (safe.length > 0) ? safe : @"cursor";
 }
 
 BOOL dumpCursorsToFolder(NSString *path, BOOL (^progress)(NSUInteger current, NSUInteger total)) {
-    [[NSFileManager defaultManager] createDirectoryAtPath:path withIntermediateDirectories:YES attributes:nil error:nil];
+    if (!path || path.length == 0) return NO;
+    NSString *cleanPath = [path stringByStandardizingPath];
+    [[NSFileManager defaultManager] createDirectoryAtPath:cleanPath withIntermediateDirectories:YES attributes:nil error:nil];
     
     MMLog("Dumping cursors...");
     
@@ -350,8 +401,12 @@ BOOL dumpCursorsToFolder(NSString *path, BOOL (^progress)(NSUInteger current, NS
         }
         MMLog("Gathering data for %s", key.UTF8String);
         NSDictionary *cape = processedCapeWithIdentifier(key);
-        
-        [[cape[MCCursorDictionaryRepresentationsKey] lastObject] writeToFile:[[path stringByAppendingPathComponent:key] stringByAppendingPathExtension:@"png"] atomically: NO];
+        id lastRep = [cape[MCCursorDictionaryRepresentationsKey] lastObject];
+        if ([lastRep isKindOfClass:[NSData class]]) {
+            NSString *safeKey = safeFileName(key);
+            NSString *targetFile = [[cleanPath stringByAppendingPathComponent:safeKey] stringByAppendingPathExtension:@"png"];
+            [(NSData *)lastRep writeToFile:targetFile atomically:YES];
+        }
         i++;
     }
     
@@ -370,8 +425,12 @@ BOOL dumpCursorsToFolder(NSString *path, BOOL (^progress)(NSUInteger current, NS
             continue;
         
         MMLog("Gathering data for %s", key.UTF8String);
-        
-        [[cape[MCCursorDictionaryRepresentationsKey] lastObject] writeToFile:[[path stringByAppendingPathComponent:key] stringByAppendingPathExtension:@"png"] atomically:NO];
+        id lastRep = [cape[MCCursorDictionaryRepresentationsKey] lastObject];
+        if ([lastRep isKindOfClass:[NSData class]]) {
+            NSString *safeKey = safeFileName(key);
+            NSString *targetFile = [[cleanPath stringByAppendingPathComponent:safeKey] stringByAppendingPathExtension:@"png"];
+            [(NSData *)lastRep writeToFile:targetFile atomically:YES];
+        }
     }
     
     if (progress) {
@@ -385,15 +444,40 @@ BOOL dumpCursorsToFolder(NSString *path, BOOL (^progress)(NSUInteger current, NS
 }
 
 extern void exportCape(NSDictionary *cape, NSString *destination) {
+    if (![cape isKindOfClass:[NSDictionary class]] || !destination || destination.length == 0) {
+        MMLog(BOLD RED "Invalid cape dictionary or destination" RESET);
+        return;
+    }
     NSFileManager *manager = [NSFileManager defaultManager];
-    [manager createDirectoryAtPath:destination withIntermediateDirectories:YES attributes:nil error:nil];
+    NSString *canonicalDest = [destination stringByStandardizingPath];
+    [manager createDirectoryAtPath:canonicalDest withIntermediateDirectories:YES attributes:nil error:nil];
 
     NSDictionary *cursors = cape[MCCursorDictionaryCursorsKey];
-    for (NSString *key in cursors) {
-        NSArray *reps = cursors[key][MCCursorDictionaryRepresentationsKey];
+    if (![cursors isKindOfClass:[NSDictionary class]]) {
+        return;
+    }
+    for (id rawKey in cursors) {
+        if (![rawKey isKindOfClass:[NSString class]]) continue;
+        NSString *key = (NSString *)rawKey;
+        NSDictionary *cursorData = cursors[key];
+        if (![cursorData isKindOfClass:[NSDictionary class]]) continue;
+        
+        NSArray *reps = cursorData[MCCursorDictionaryRepresentationsKey];
+        if (![reps isKindOfClass:[NSArray class]]) continue;
+        
+        NSString *safeName = safeFileName(key);
         for (NSUInteger idx = 0; idx < reps.count; idx++) {
-            NSData *data = reps[idx];
-            [data writeToFile:[destination stringByAppendingPathComponent:[NSString stringWithFormat:@"%@_%lu.png", key, (unsigned long)idx]] atomically:NO];
+            id rawData = reps[idx];
+            if (![rawData isKindOfClass:[NSData class]]) continue;
+            NSData *data = (NSData *)rawData;
+            NSString *fileName = [NSString stringWithFormat:@"%@_%lu.png", safeName, (unsigned long)idx];
+            NSString *filePath = [[canonicalDest stringByAppendingPathComponent:fileName] stringByStandardizingPath];
+            // Path traversal guard: ensure target path is strictly within canonicalDest
+            if (![filePath hasPrefix:canonicalDest]) {
+                MMLog(BOLD RED "Prevented path traversal: %s" RESET, key.UTF8String);
+                continue;
+            }
+            [data writeToFile:filePath atomically:YES];
         }
     }
 }

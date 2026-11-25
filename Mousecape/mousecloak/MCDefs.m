@@ -12,7 +12,9 @@
 
 NSString *defaultCursors[] = {
     @"com.apple.coregraphics.Arrow",
+    @"com.apple.coregraphics.ArrowS",
     @"com.apple.coregraphics.IBeam",
+    @"com.apple.coregraphics.IBeamS",
     @"com.apple.coregraphics.IBeamXOR",
     @"com.apple.coregraphics.Alias",
     @"com.apple.coregraphics.Copy",
@@ -56,25 +58,37 @@ NSString *UUID() {
 NSString *MMGet(NSString *prompt) {
     MMOut("%s: ", prompt.UTF8String);
     
-    char get[255] = {0};
+    char get[256] = {0};
+    if (!fgets(get, sizeof(get), stdin)) {
+        return @"";
+    }
     
-    fgets(get, 256, stdin);
+    // remove carriage return and newline
+    size_t len = strlen(get);
+    while (len > 0 && (get[len - 1] == '\n' || get[len - 1] == '\r')) {
+        get[--len] = '\0';
+    }
     
-    // remove newline
-    char *pos;
-    if ((pos = strchr(get, '\n')) != NULL)
-        *pos = '\0';
-    
-    return @(get);
+    return [NSString stringWithUTF8String:get] ?: @"";
 }
 
 void CGImageWriteToFile(CGImageRef image, CFStringRef path) {
-	CFURLRef url = CFURLCreateWithFileSystemPath(NULL, path , kCFURLPOSIXPathStyle, false);
+    if (!image || !path) {
+        return;
+    }
+    CFURLRef url = CFURLCreateWithFileSystemPath(NULL, path, kCFURLPOSIXPathStyle, false);
+    if (!url) {
+        MMLog("Failed to create URL for path %s", [(__bridge NSString *)path UTF8String]);
+        return;
+    }
     CGImageDestinationRef destination = CGImageDestinationCreateWithURL(url, kUTTypePNG, 1, NULL);
-	CFRelease(url);
-	
-    CGImageDestinationAddImage(destination, image, nil);
+    CFRelease(url);
+    if (!destination) {
+        MMLog("Failed to create image destination for %s", [(__bridge NSString *)path UTF8String]);
+        return;
+    }
     
+    CGImageDestinationAddImage(destination, image, nil);
     bool success = CGImageDestinationFinalize(destination);
     if (!success) {
         MMLog("Failed to write image to %s", [(__bridge NSString *)path UTF8String]);
@@ -84,20 +98,30 @@ void CGImageWriteToFile(CGImageRef image, CFStringRef path) {
 }
 
 NSData *pngDataForImage(id image) {
+    if (!image) {
+        return nil;
+    }
     if ([image isKindOfClass:[NSBitmapImageRep class]]) {
         return [(NSBitmapImageRep *)image TIFFRepresentationUsingCompression:NSTIFFCompressionLZW factor:1.0];
     }
     
     // CGImage
-    CGImageRef obj = (CGImageRef)image;
-    CFMutableDataRef mutableData = CFDataCreateMutable(kCFAllocatorDefault, 0);
-    CGImageDestinationRef dest = CGImageDestinationCreateWithData(mutableData, kUTTypePNG, 1, NULL);
-    CGImageDestinationAddImage(dest, obj, NULL);
-    CGImageDestinationFinalize(dest);
+    if (CFGetTypeID((__bridge CFTypeRef)image) == CGImageGetTypeID()) {
+        CGImageRef obj = (CGImageRef)image;
+        CFMutableDataRef mutableData = CFDataCreateMutable(kCFAllocatorDefault, 0);
+        if (!mutableData) {
+            return nil;
+        }
+        CGImageDestinationRef dest = CGImageDestinationCreateWithData(mutableData, kUTTypePNG, 1, NULL);
+        if (dest) {
+            CGImageDestinationAddImage(dest, obj, NULL);
+            CGImageDestinationFinalize(dest);
+            CFRelease(dest);
+        }
+        return [(NSData *)mutableData autorelease];
+    }
     
-    CFRelease(dest);
-    
-    return [(NSData *)mutableData autorelease];
+    return nil;
 }
 
 NSDictionary *capeWithIdentifier(NSString *identifier) {

@@ -15,10 +15,40 @@
 #import "scale.h"
 
 NSString *appliedCapePathForUser(NSString *user) {
+    if (!user || user.length == 0) return nil;
     NSString *home = NSHomeDirectoryForUser(user);
-    NSString *ident =     MCDefaultFor(@"MCAppliedCursor", user, (NSString *)kCFPreferencesCurrentHost);
-    NSString *appSupport = [home stringByAppendingPathComponent:@"Library/Application Support"];
-    return [[[appSupport stringByAppendingPathComponent:@"Mousecape/capes"] stringByAppendingPathComponent:ident] stringByAppendingPathExtension:@"cape"];
+    if (!home) return nil;
+    CFPreferencesAppSynchronize((CFStringRef)kMCDomain);
+    id identVal = MCDefault(MCPreferencesAppliedCursorKey);
+    if (!identVal) {
+        identVal = MCDefaultFor(@"MCAppliedCursor", user, (NSString *)kCFPreferencesCurrentHost);
+    }
+    if (![identVal isKindOfClass:[NSString class]] || [identVal length] == 0) {
+        return nil;
+    }
+    NSString *ident = (NSString *)identVal;
+    
+    // Sanitize ident to avoid path traversal
+    NSMutableString *safeIdent = [NSMutableString string];
+    NSCharacterSet *safeChars = [NSCharacterSet characterSetWithCharactersInString:@"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-"];
+    for (NSUInteger i = 0; i < ident.length; i++) {
+        unichar c = [ident characterAtIndex:i];
+        if ([safeChars characterIsMember:c]) {
+            [safeIdent appendFormat:@"%C", c];
+        }
+    }
+    while ([safeIdent hasPrefix:@"."] || [safeIdent hasPrefix:@"-"]) {
+        [safeIdent deleteCharactersInRange:NSMakeRange(0, 1)];
+    }
+    if (safeIdent.length == 0) return nil;
+    
+    NSString *capesDir = [[home stringByAppendingPathComponent:@"Library/Application Support/Mousecape/capes"] stringByStandardizingPath];
+    NSString *capePath = [[[capesDir stringByAppendingPathComponent:safeIdent] stringByAppendingPathExtension:@"cape"] stringByStandardizingPath];
+    
+    if (![capePath hasPrefix:capesDir]) {
+        return nil;
+    }
+    return capePath;
 }
 
 static void UserSpaceChanged(SCDynamicStoreRef	store, CFArrayRef changedKeys, void *info) {

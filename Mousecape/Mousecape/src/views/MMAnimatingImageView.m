@@ -280,14 +280,16 @@ const char MCInvalidateContext;
     } else if ([type compare:@"public.image"] == NSOrderedSame) {
         [sender writeObjects:@[ self.image ]];
     } else if ([type compare:(__bridge NSString *)kPasteboardTypeFileURLPromise] == NSOrderedSame && SHOULDCOPY) {
-        NSURL *url = [[NSURL URLWithString:[item stringForType:@"com.apple.pastelocation"]] URLByAppendingPathComponent:[NSString stringWithFormat:@"Mousecape Image (%f).tiff", NSDate.date.timeIntervalSince1970]];
-        NSImageRep *rep =self.image.representations.firstObject;
+        NSString *pasteLoc = [item stringForType:@"com.apple.pastelocation"];
+        if (!pasteLoc) return;
+        NSURL *baseURL = [NSURL URLWithString:pasteLoc];
+        if (!baseURL) return;
+        NSURL *url = [baseURL URLByAppendingPathComponent:[NSString stringWithFormat:@"Mousecape Image (%f).tiff", NSDate.date.timeIntervalSince1970]];
+        NSImageRep *rep = self.image.representations.firstObject;
 
-        if ([rep isKindOfClass:[NSBitmapImageRep class]]) {
+        if ([rep isKindOfClass:[NSBitmapImageRep class]] && url.path) {
             NSBitmapImageRep* bitmap = (NSBitmapImageRep*)rep;
-            [[bitmap TIFFRepresentationUsingCompression:NSTIFFCompressionLZW factor:1.0] writeToFile:url.path atomically:NO];
-        } else {
-            abort();
+            [[bitmap TIFFRepresentationUsingCompression:NSTIFFCompressionLZW factor:1.0] writeToFile:url.path atomically:YES];
         }
     }
 
@@ -326,11 +328,14 @@ const char MCInvalidateContext;
         NSMutableArray *acceptedDrops = [NSMutableArray arrayWithCapacity:imageArray.count];
         for (NSInteger idx = 0; idx < imageArray.count; idx++) {
             id obj = imageArray[idx];
+            NSImageRep *rep = nil;
             if ([obj isKindOfClass:[NSImage class]]) {
-                [acceptedDrops addObject:[[obj representations] firstObject]];
-            } else {
-                // NSURL
-                [acceptedDrops addObject:[NSImageRep imageRepWithContentsOfURL:obj]];
+                rep = [[obj representations] firstObject];
+            } else if ([obj isKindOfClass:[NSURL class]]) {
+                rep = [NSImageRep imageRepWithContentsOfURL:obj];
+            }
+            if (rep) {
+                [acceptedDrops addObject:rep];
             }
         }
 		

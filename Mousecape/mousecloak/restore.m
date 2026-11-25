@@ -11,14 +11,27 @@
 #import "MCPrefs.h"
 
 NSString *restoreStringForIdentifier(NSString *identifier) {
-    return [identifier substringFromIndex:28];
+    if (!identifier) {
+        return nil;
+    }
+    static NSString *const prefix = @"com.alexzielenski.mousecape.";
+    if ([identifier hasPrefix:prefix] && identifier.length > prefix.length) {
+        return [identifier substringFromIndex:prefix.length];
+    }
+    return identifier;
 }
 
 void restoreCursorForIdentifier(NSString *ident) {
+    if (!ident || ident.length == 0) {
+        return;
+    }
     bool registered = false;
     MCIsCursorRegistered(CGSMainConnectionID(), (char *)ident.UTF8String, &registered);
 
     NSString *restoreIdent = restoreStringForIdentifier(ident);
+    if (!restoreIdent || restoreIdent.length == 0) {
+        return;
+    }
     NSDictionary *cape = capeWithIdentifier(ident);
     
     MMLog("Restoring cursor %s from %s", restoreIdent.UTF8String, ident.UTF8String);

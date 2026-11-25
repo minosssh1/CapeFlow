@@ -79,36 +79,55 @@ MCCursorScale cursorScaleForScale(CGFloat scale) {
 }
 
 - (BOOL)_readFromDictionary:(NSDictionary *)dictionary ofVersion:(CGFloat)version {
-    if (!dictionary || !dictionary.count)
+    if (![dictionary isKindOfClass:[NSDictionary class]] || !dictionary.count)
         return NO;
     
-    NSNumber *frameCount    = [dictionary objectForKey:MCCursorDictionaryFrameCountKey];
-    NSNumber *frameDuration = [dictionary objectForKey:MCCursorDictionaryFrameDuratiomKey];
-    //    NSNumber *repeatCount   = dictionary[MCCursorDictionaryRepeatCountKey];
-    NSNumber *hotSpotX      = [dictionary objectForKey:MCCursorDictionaryHotSpotXKey];
-    NSNumber *hotSpotY      = [dictionary objectForKey:MCCursorDictionaryHotSpotYKey];
-    NSNumber *pointsWide    = [dictionary objectForKey:MCCursorDictionaryPointsWideKey];
-    NSNumber *pointsHigh    = [dictionary objectForKey:MCCursorDictionaryPointsHighKey];
-    NSArray *reps           = [dictionary objectForKey:MCCursorDictionaryRepresentationsKey];
+    id frameCount    = [dictionary objectForKey:MCCursorDictionaryFrameCountKey];
+    id frameDuration = [dictionary objectForKey:MCCursorDictionaryFrameDuratiomKey];
+    id hotSpotX      = [dictionary objectForKey:MCCursorDictionaryHotSpotXKey];
+    id hotSpotY      = [dictionary objectForKey:MCCursorDictionaryHotSpotYKey];
+    id pointsWide    = [dictionary objectForKey:MCCursorDictionaryPointsWideKey];
+    id pointsHigh    = [dictionary objectForKey:MCCursorDictionaryPointsHighKey];
+    id repsObj       = [dictionary objectForKey:MCCursorDictionaryRepresentationsKey];
     
     // we only take version 2.0 documents.
-    if (version >=  2.0) {
+    if (version >= 2.0) {
         if (frameCount && frameDuration && hotSpotX && hotSpotY && pointsWide && pointsHigh) {
-            
-            self.frameCount    = frameCount.unsignedIntegerValue;
-            self.frameDuration = frameDuration.doubleValue;
-            self.hotSpot       = NSMakePoint(hotSpotX.doubleValue, hotSpotY.doubleValue);
-            //            self.repeatCount   = repeatCount.unsignedIntegerValue;
-            
-            for (NSData *data in reps) {
-                // data in v2.0 documents are saved as PNGs
-                NSBitmapImageRep *rep = [[NSBitmapImageRep alloc] initWithData:data];
-                rep.size = NSMakeSize(self.size.width, self.size.height * self.frameCount);
-
-                [self setRepresentation:rep.retaggedSRGBSpace forScale:cursorScaleForScale(rep.pixelsWide / pointsWide.doubleValue)];
+            CGFloat pW = [pointsWide respondsToSelector:@selector(doubleValue)] ? [pointsWide doubleValue] : 32.0;
+            CGFloat pH = [pointsHigh respondsToSelector:@selector(doubleValue)] ? [pointsHigh doubleValue] : 32.0;
+            if (pW <= 0 || pW > 1024 || pH <= 0 || pH > 1024) {
+                return NO;
             }
             
-            self.size          = NSMakeSize(pointsWide.doubleValue, pointsHigh.doubleValue);
+            NSUInteger fc = [frameCount respondsToSelector:@selector(unsignedIntegerValue)] ? [frameCount unsignedIntegerValue] : 1;
+            if (fc < 1 || fc > 24) {
+                fc = 1;
+            }
+            
+            CGFloat fd = [frameDuration respondsToSelector:@selector(doubleValue)] ? [frameDuration doubleValue] : 1.0;
+            if (fd <= 0.0 || isnan(fd) || isinf(fd)) {
+                fd = 1.0;
+            }
+            
+            CGFloat hX = [hotSpotX respondsToSelector:@selector(doubleValue)] ? [hotSpotX doubleValue] : 0.0;
+            CGFloat hY = [hotSpotY respondsToSelector:@selector(doubleValue)] ? [hotSpotY doubleValue] : 0.0;
+            
+            self.frameCount    = fc;
+            self.frameDuration = fd;
+            self.size          = NSMakeSize(pW, pH);
+            self.hotSpot       = NSMakePoint(hX, hY);
+            
+            if ([repsObj isKindOfClass:[NSArray class]]) {
+                for (id rawData in (NSArray *)repsObj) {
+                    if (![rawData isKindOfClass:[NSData class]]) continue;
+                    NSBitmapImageRep *rep = [[[NSBitmapImageRep alloc] initWithData:(NSData *)rawData] autorelease];
+                    if (!rep || rep.pixelsWide <= 0 || rep.pixelsHigh <= 0) continue;
+                    rep.size = NSMakeSize(self.size.width, self.size.height * self.frameCount);
+                    
+                    CGFloat scaleRatio = (CGFloat)rep.pixelsWide / pW;
+                    [self setRepresentation:rep.retaggedSRGBSpace forScale:cursorScaleForScale(scaleRatio)];
+                }
+            }
 
             return YES;
         }

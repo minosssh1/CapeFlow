@@ -162,8 +162,8 @@ NSString *const MCLibraryDidSaveNotificationName = @"MCLibraryDidSave";
 }
 
 - (BOOL)_readFromDictionary:(NSDictionary *)dictionary {
-    if (!dictionary || !dictionary.count) {
-        NSLog(@"cannot make library from empty dicitonary");
+    if (![dictionary isKindOfClass:[NSDictionary class]] || !dictionary.count) {
+        NSLog(@"cannot make library from empty or invalid dictionary");
         return NO;
     }
     for (MCCursor *cursor in self.cursors) {
@@ -173,39 +173,42 @@ NSString *const MCLibraryDidSaveNotificationName = @"MCLibraryDidSave";
     self.cursors = [NSMutableSet set];
     [self.undoManager disableUndoRegistration];
     
-    NSNumber *minimumVersion  = dictionary[MCCursorDictionaryMinimumVersionKey];
-    NSNumber *version         = dictionary[MCCursorDictionaryVersionKey];
-    NSDictionary *cursorDicts = dictionary[MCCursorDictionaryCursorsKey];
-    NSNumber *cloud           = dictionary[MCCursorDictionaryCloudKey];
-    NSString *author          = dictionary[MCCursorDictionaryAuthorKey];
-    NSNumber *hiDPI           = dictionary[MCCursorDictionaryHiDPIKey];
-    NSString *identifier      = dictionary[MCCursorDictionaryIdentifierKey];
-    NSString *capeName        = dictionary[MCCursorDictionaryCapeNameKey];
-    NSNumber *capeVersion     = dictionary[MCCursorDictionaryCapeVersionKey];
+    id minimumVersion  = dictionary[MCCursorDictionaryMinimumVersionKey];
+    id version         = dictionary[MCCursorDictionaryVersionKey];
+    id cursorDicts     = dictionary[MCCursorDictionaryCursorsKey];
+    id cloud           = dictionary[MCCursorDictionaryCloudKey];
+    id author          = dictionary[MCCursorDictionaryAuthorKey];
+    id hiDPI           = dictionary[MCCursorDictionaryHiDPIKey];
+    id identifier      = dictionary[MCCursorDictionaryIdentifierKey];
+    id capeName        = dictionary[MCCursorDictionaryCapeNameKey];
+    id capeVersion     = dictionary[MCCursorDictionaryCapeVersionKey];
     
-    self.name       = capeName;
-    self.version    = capeVersion;
-    self.author     = author;
-    self.identifier = identifier;
-    self.hiDPI      = hiDPI.boolValue;
-    self.inCloud    = cloud.boolValue;
+    self.name       = [capeName isKindOfClass:[NSString class]] ? capeName : NSLocalizedString(@"Unnamed", "Default New Cape Name");
+    self.version    = [capeVersion respondsToSelector:@selector(doubleValue)] ? capeVersion : @1.0;
+    self.author     = [author isKindOfClass:[NSString class]] ? author : NSUserName();
+    self.identifier = [identifier isKindOfClass:[NSString class]] ? identifier : nil;
+    self.hiDPI      = [hiDPI respondsToSelector:@selector(boolValue)] ? [hiDPI boolValue] : NO;
+    self.inCloud    = [cloud respondsToSelector:@selector(boolValue)] ? [cloud boolValue] : NO;
     
-    if (!self.identifier) {
+    if (!self.identifier || self.identifier.length == 0) {
         [self.undoManager enableUndoRegistration];
 
         NSLog(@"cannot make library from dictionary with no identifier");
         return NO;
     }
     
-    CGFloat doubleVersion = version.doubleValue;
+    CGFloat doubleVersion = [version respondsToSelector:@selector(doubleValue)] ? [version doubleValue] : 2.0;
+    CGFloat minVersion    = [minimumVersion respondsToSelector:@selector(doubleValue)] ? [minimumVersion doubleValue] : 2.0;
     
-    if (minimumVersion.doubleValue > MCCursorParserVersion) {
+    if (minVersion > MCCursorParserVersion) {
         [self.undoManager enableUndoRegistration];
         return NO;
     }
     
     [self.cursors removeAllObjects];
-    [self addCursorsFromDictionary:cursorDicts ofVersion:doubleVersion];
+    if ([cursorDicts isKindOfClass:[NSDictionary class]]) {
+        [self addCursorsFromDictionary:cursorDicts ofVersion:doubleVersion];
+    }
     
     [self.undoManager enableUndoRegistration];
     return YES;
@@ -377,7 +380,7 @@ const char MCCursorPropertiesContext;
 
     [[NSNotificationCenter defaultCenter] postNotificationName:MCLibraryWillSaveNotificationName object:self];
 
-    BOOL success = [self writeToFile:self.fileURL.path atomically:NO];
+    BOOL success = [self writeToFile:self.fileURL.path atomically:YES];
     if (success) {
         [self updateChangeCount:NSChangeCleared];
         [[NSNotificationCenter defaultCenter] postNotificationName:MCLibraryDidSaveNotificationName object:self];

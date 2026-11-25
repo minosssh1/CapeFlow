@@ -23,8 +23,27 @@
 
 @implementation MCLibraryController
 
+static NSString *MCSanitizeIdentifierForFilename(NSString *ident) {
+    if (!ident || ident.length == 0) return @"unnamed";
+    NSMutableString *safe = [NSMutableString string];
+    NSCharacterSet *allowed = [NSCharacterSet characterSetWithCharactersInString:@"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-"];
+    for (NSUInteger i = 0; i < ident.length; i++) {
+        unichar c = [ident characterAtIndex:i];
+        if ([allowed characterIsMember:c]) {
+            [safe appendFormat:@"%C", c];
+        } else {
+            [safe appendString:@"_"];
+        }
+    }
+    while ([safe hasPrefix:@"."] || [safe hasPrefix:@"-"]) {
+        [safe deleteCharactersInRange:NSMakeRange(0, 1)];
+    }
+    return safe.length > 0 ? safe : @"unnamed";
+}
+
 - (NSURL *)URLForCape:(MCCursorLibrary *)cape {
-    return [NSURL fileURLWithPathComponents:@[ self.libraryURL.path, [cape.identifier stringByAppendingPathExtension:@"cape"] ]];;
+    NSString *safeIdent = MCSanitizeIdentifierForFilename(cape.identifier);
+    return [self.libraryURL URLByAppendingPathComponent:[safeIdent stringByAppendingPathExtension:@"cape"]];
 }
 
 - (instancetype)initWithURL:(NSURL *)url {
@@ -70,12 +89,13 @@
 }
 
 - (void)importCape:(MCCursorLibrary *)lib {
+    if (!lib) return;
     if ([[self.capes valueForKeyPath:@"identifier"] containsObject:lib.identifier]) {
         lib.identifier = [lib.identifier stringByAppendingFormat:@".%@", UUID()];
     }
 
     lib.fileURL = [self URLForCape:lib];
-    [lib writeToFile:lib.fileURL.path atomically:NO];
+    [lib writeToFile:lib.fileURL.path atomically:YES];
     
     [self addCape:lib];
 }

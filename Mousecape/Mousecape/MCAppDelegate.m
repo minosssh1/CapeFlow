@@ -80,23 +80,28 @@
         [self.toggleHelperItem setTag: 1];
         [self.toggleHelperItem setTitle:NSLocalizedString(@"Uninstall Helper Tool", "Uninstall Helper Tool Menu Item")];
     
-        NSRunAlertPanel(NSLocalizedString(@"Sucess", "Helper Tool Install Result Title Success"),
-                        NSLocalizedString(@"The Mousecape helper was successfully installed", "Helper Tool Install Success Result useless description"),
-                        NSLocalizedString(@"Sweet", "Helper Tool Install Result Gratitude 1"),
-                        NSLocalizedString(@"Thanks", "Helper Tool Install Result Gratitude 2"), nil);
+        NSAlert *alert = [[NSAlert alloc] init];
+        alert.messageText = NSLocalizedString(@"Success", "Helper Tool Install Result Title Success");
+        alert.informativeText = NSLocalizedString(@"The Mousecape helper was successfully installed", "Helper Tool Install Success Result description");
+        [alert addButtonWithTitle:NSLocalizedString(@"OK", "OK")];
+        [alert runModal];
     } else if (success) {
         // Successfully Uninstalled
         [self.toggleHelperItem setTag: 0];
         [self.toggleHelperItem setTitle:NSLocalizedString(@"Install Helper Tool", "Install Helper Tool Menu Item")];
         
-        NSRunAlertPanel(NSLocalizedString(@"Sucess", "Helper Tool Uninstall Result Title Success"),
-                        NSLocalizedString(@"The Mousecape helper was successfully uninstalled", "Helper Tool Uninstall Success Result useless description"),
-                        NSLocalizedString(@"Sweet", "Helper Tool Uninstall Result Gratitude 1"),
-                        NSLocalizedString(@"Thanks", "Helper Tool Uninstall Result Gratitude 2"), nil);
+        NSAlert *alert = [[NSAlert alloc] init];
+        alert.messageText = NSLocalizedString(@"Success", "Helper Tool Uninstall Result Title Success");
+        alert.informativeText = NSLocalizedString(@"The Mousecape helper was successfully uninstalled", "Helper Tool Uninstall Success Result description");
+        [alert addButtonWithTitle:NSLocalizedString(@"OK", "OK")];
+        [alert runModal];
     } else {
-        NSRunAlertPanel(NSLocalizedString(@"Failure", "Helper Tool Result Title Failure"),
-                        NSLocalizedString(@"The action did not complete successfully", "Helper Tool Result Useless Failure Description"),
-                        NSLocalizedString(@"Fuck", "Helper Tool Result Failure Expletive"), nil, nil);
+        NSAlert *alert = [[NSAlert alloc] init];
+        alert.alertStyle = NSAlertStyleWarning;
+        alert.messageText = NSLocalizedString(@"Failure", "Helper Tool Result Title Failure");
+        alert.informativeText = NSLocalizedString(@"The action did not complete successfully", "Helper Tool Result Failure Description");
+        [alert addButtonWithTitle:NSLocalizedString(@"OK", "OK")];
+        [alert runModal];
     }
     
 }

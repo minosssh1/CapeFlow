@@ -1,19 +1,14 @@
-WorkspaceSettings.xcsettings
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+Icon
+._*
+
 # Xcode
-#
-# gitignore contributors: remember to update Global/Xcode.gitignore, Objective-C.gitignore & Swift.gitignore
-
-## User settings
-xcuserdata/
-
-## compatibility with Xcode 8 and earlier (ignoring not required starting Xcode 9)
-*.xcscmblueprint
-*.xccheckout
-
-## compatibility with Xcode 3 and earlier (ignoring not required starting Xcode 4)
+WorkspaceSettings.xcsettings
 build/
 DerivedData/
-*.moved-aside
 *.pbxuser
 !default.pbxuser
 *.mode1v3
@@ -22,49 +17,45 @@ DerivedData/
 !default.mode2v3
 *.perspectivev3
 !default.perspectivev3
-
-## Obj-C/Swift specific
+xcuserdata/
+xcuserdata
+xcshareddata
+*.xccheckout
+*.moved-aside
+*.xcuserstate
+*.xcscmblueprint
 *.hmap
-
-## App packaging
 *.ipa
 *.dSYM.zip
 *.dSYM
 
-# CocoaPods
-#
-# We recommend against adding the Pods directory to your .gitignore. However
-# you should judge for yourself, the pros and cons are mentioned at:
-# https://guides.cocoapods.org/using/using-cocoapods.html#should-i-check-the-pods-directory-into-source-control
-#
-# Pods/
-#
-# Add this line if you want to avoid checking in source code from the Xcode workspace
-# *.xcworkspace
-
-# Carthage
-#
-# Add this line if you want to avoid checking in source code from Carthage dependencies.
-# Carthage/Checkouts
-
+# Package managers
+Pods/
 Carthage/Build/
+.swiftpm/
+.build/
+Packages/
+Package.pins
+Package.resolved
 
-# fastlane
-#
-# It is recommended to not store the screenshots in the git repo.
-# Instead, use fastlane to re-generate the screenshots whenever they are needed.
-# For more information about the recommended setup visit:
-# https://docs.fastlane.tools/best-practices/source-control/#source-control
+# IDE & tools
+.idea/
+.vscode/
+*.iml
+.claude/
+CLAUDE.md
 
-fastlane/report.xml
-fastlane/Preview.html
-fastlane/screenshots/**/*.png
-fastlane/test_output
+# Compiled Build Products & Installers
+*.app/
+*.zip
+*.dmg
+mousecape-safe
+mousecloak
+mousecloakHelper
 
-# Code Injection
-#
-# After new code Injection tools there's a generated folder /iOSInjectionProject
-# https://github.com/johnno1962/injectionforxcode
-
-iOSInjectionProject/
-xcshareddata
+# Logs & Temp
+*.log
+*.tmp
+*.swp
+*~
+/tmp/
