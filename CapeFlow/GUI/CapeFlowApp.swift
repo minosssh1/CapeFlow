@@ -11,13 +11,58 @@ import UniformTypeIdentifiers
 
 public class SafeAppDelegate: NSObject, NSApplicationDelegate {
     weak var store: CapeLibraryStore?
+    var openMainWindow: (() -> Void)?
+    
+    public func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool {
+        return false
+    }
     
     public func applicationDidFinishLaunching(_ notification: Notification) {
+        UserDefaults.standard.set(false, forKey: "NSQuitAlwaysKeepsWindows")
+        
         if let store = store,
            let activeId = store.appliedIdentifier,
            let activeCape = store.capes.first(where: { $0.identifier == activeId }) {
-            try? store.applyCape(activeCape)
+            DispatchQueue.global(qos: .userInitiated).async {
+                try? CapeManager.shared.apply(package: activeCape, resetFirst: false, verbose: false)
+            }
         }
+        if !MCPreferences.defaults().bool(forKey: CapeLibraryStore.autoHelperDisabledKey),
+           !CapeLibraryStore.isHelperActiveAndUpToDate(),
+           FileManager.default.fileExists(atPath: CapeLibraryStore.launchAgentURL.path) {
+            DispatchQueue.global(qos: .utility).async {
+                try? CapeLibraryStore.installHelper()
+                DispatchQueue.main.async {
+                    self.store?.refreshHelperStatus()
+                }
+            }
+        }
+        
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
+            if NSApp.windows.filter({ $0.canBecomeMain && $0.isVisible }).isEmpty {
+                self?.openMainWindow?()
+            }
+            for win in NSApp.windows where win.canBecomeMain {
+                win.makeKeyAndOrderFront(nil)
+            }
+            NSApp.activate(ignoringOtherApps: true)
+        }
+    }
+    
+    public func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if !flag {
+            let mainWindows = sender.windows.filter { $0.canBecomeMain }
+            if mainWindows.isEmpty {
+                openMainWindow?()
+            } else {
+                for win in mainWindows {
+                    if win.isMiniaturized { win.deminiaturize(nil) }
+                    win.makeKeyAndOrderFront(nil)
+                }
+            }
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        return true
     }
     
     public func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
@@ -49,14 +94,18 @@ public class SafeAppDelegate: NSObject, NSApplicationDelegate {
 public struct CapeFlowApp: App {
     @NSApplicationDelegateAdaptor(SafeAppDelegate.self) var appDelegate
     @ObservedObject private var store = CapeLibraryStore()
+    @Environment(\.openWindow) private var openWindow
     
     public init() {}
     
     public var body: some Scene {
-        WindowGroup("CapeFlow") {
+        Window("CapeFlow", id: "main") {
             LibraryView(store: store)
                 .onAppear {
                     appDelegate.store = store
+                    appDelegate.openMainWindow = { [openWindow] in
+                        openWindow(id: "main")
+                    }
                 }
                 .onOpenURL { url in
                     do {

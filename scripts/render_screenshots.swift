@@ -169,7 +169,7 @@ struct ScreenshotGeneratorMain {
             if let arrow = editor.vm.orderedCursors.first(where: { $0.identifier == "com.apple.coregraphics.Arrow" }) ?? editor.vm.orderedCursors.first {
                 editor.vm.selection = .cursor(arrow.id)
             }
-            let editorWindow = WindowShowcaseFrame(title: "\(sampleCape.name) — Editor", toolbarKind: .editor) {
+            let editorWindow = WindowShowcaseFrame(title: "\(sampleCape.name) — Editor", toolbarKind: .settings) {
                 editor
             }
             captureViewViaNSWindow(view: editorWindow, width: 920, height: 620, path: outDir.appendingPathComponent("editor_detail.png").path)

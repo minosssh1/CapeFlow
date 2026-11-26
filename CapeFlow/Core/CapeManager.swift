@@ -50,23 +50,34 @@ public enum MCPreferences {
     
     public static var isLeftHanded: Bool {
         get {
-            CFPreferencesAppSynchronize(domain as CFString)
+            CFPreferencesSynchronize(domain as CFString, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
+            if let num = CFPreferencesCopyValue(handednessKey as CFString, domain as CFString, kCFPreferencesCurrentUser, kCFPreferencesAnyHost) as? NSNumber {
+                return num.boolValue
+            }
             return defaults().bool(forKey: handednessKey)
         }
         set {
+            CFPreferencesSetValue(handednessKey as CFString, NSNumber(value: newValue), domain as CFString, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
+            CFPreferencesSetValue(handednessKey as CFString, nil, domain as CFString, kCFPreferencesCurrentUser, kCFPreferencesCurrentHost)
+            CFPreferencesSynchronize(domain as CFString, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
+            CFPreferencesSynchronize(domain as CFString, kCFPreferencesCurrentUser, kCFPreferencesCurrentHost)
             defaults().set(newValue, forKey: handednessKey)
-            CFPreferencesAppSynchronize(domain as CFString)
         }
     }
     
     public static var defaultCursorScale: Float {
-        CFPreferencesAppSynchronize(domain as CFString)
-        let val = defaults().float(forKey: cursorScaleKey)
+        CFPreferencesSynchronize(domain as CFString, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
+        let val = (CFPreferencesCopyValue(cursorScaleKey as CFString, domain as CFString, kCFPreferencesCurrentUser, kCFPreferencesAnyHost) as? NSNumber)?.floatValue
+            ?? defaults().float(forKey: cursorScaleKey)
         return (val >= 0.5 && val <= 16.0) ? val : 1.0
     }
     
     public static var appliedCursorIdentifier: String? {
         get {
+            CFPreferencesSynchronize(domain as CFString, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
+            if let val = CFPreferencesCopyValue(appliedCursorKey as CFString, domain as CFString, kCFPreferencesCurrentUser, kCFPreferencesAnyHost) as? String, !val.isEmpty {
+                return val
+            }
             CFPreferencesAppSynchronize(domain as CFString)
             if let val = CFPreferencesCopyAppValue(appliedCursorKey as CFString, domain as CFString) as? String, !val.isEmpty {
                 return val
@@ -74,14 +85,17 @@ public enum MCPreferences {
             return defaults().string(forKey: appliedCursorKey)
         }
         set {
-            if let v = newValue {
+            if let v = newValue, !v.isEmpty {
+                CFPreferencesSetValue(appliedCursorKey as CFString, v as CFString, domain as CFString, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
                 defaults().set(v, forKey: appliedCursorKey)
-                CFPreferencesSetAppValue(appliedCursorKey as CFString, v as CFString, domain as CFString)
             } else {
+                CFPreferencesSetValue(appliedCursorKey as CFString, nil, domain as CFString, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
                 defaults().removeObject(forKey: appliedCursorKey)
-                CFPreferencesSetAppValue(appliedCursorKey as CFString, nil, domain as CFString)
             }
-            CFPreferencesAppSynchronize(domain as CFString)
+            // Clear any legacy ByHost preference that could shadow AnyHost changes
+            CFPreferencesSetValue(appliedCursorKey as CFString, nil, domain as CFString, kCFPreferencesCurrentUser, kCFPreferencesCurrentHost)
+            CFPreferencesSynchronize(domain as CFString, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
+            CFPreferencesSynchronize(domain as CFString, kCFPreferencesCurrentUser, kCFPreferencesCurrentHost)
         }
     }
     
@@ -228,6 +242,10 @@ public class CapeManager {
         guard CGSBridge.setCursorScale(scale) else {
             throw CapeManagerError.applyFailed("WindowServer rejected cursor scale \(scale)")
         }
+        CFPreferencesSetValue(MCPreferences.cursorScaleKey as CFString, NSNumber(value: scale), MCPreferences.domain as CFString, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
+        CFPreferencesSetValue(MCPreferences.cursorScaleKey as CFString, nil, MCPreferences.domain as CFString, kCFPreferencesCurrentUser, kCFPreferencesCurrentHost)
+        CFPreferencesSynchronize(MCPreferences.domain as CFString, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
+        CFPreferencesSynchronize(MCPreferences.domain as CFString, kCFPreferencesCurrentUser, kCFPreferencesCurrentHost)
         MCPreferences.defaults().set(scale, forKey: MCPreferences.cursorScaleKey)
         print("✅ Cursor scale updated to: \(scale)x")
     }
@@ -473,10 +491,11 @@ public class CapeManager {
         guard !user.isEmpty else { return nil }
         guard let home = NSHomeDirectoryForUser(user) else { return nil }
         
+        CFPreferencesSynchronize(MCPreferences.domain as CFString, user as CFString, kCFPreferencesAnyHost)
         CFPreferencesAppSynchronize(MCPreferences.domain as CFString)
         let rawIdent: String? =
-            (CFPreferencesCopyAppValue(MCPreferences.appliedCursorKey as CFString, MCPreferences.domain as CFString) as? String)
-            ?? (CFPreferencesCopyValue(MCPreferences.appliedCursorKey as CFString, MCPreferences.domain as CFString, user as CFString, kCFPreferencesAnyHost) as? String)
+            (CFPreferencesCopyValue(MCPreferences.appliedCursorKey as CFString, MCPreferences.domain as CFString, user as CFString, kCFPreferencesAnyHost) as? String)
+            ?? (CFPreferencesCopyAppValue(MCPreferences.appliedCursorKey as CFString, MCPreferences.domain as CFString) as? String)
             ?? (CFPreferencesCopyValue(MCPreferences.appliedCursorKey as CFString, MCPreferences.domain as CFString, user as CFString, kCFPreferencesCurrentHost) as? String)
         
         guard let ident = rawIdent, !ident.isEmpty else {
@@ -529,7 +548,8 @@ public class CapeManager {
             return
         }
         
-        _ = NSApplication.shared
+        let app = NSApplication.shared
+        app.setActivationPolicy(.prohibited)
         CGDisplayRegisterReconfigurationCallback({ _, flags, _ in
             if !flags.contains(.beginConfigurationFlag) {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
@@ -855,6 +875,15 @@ public class CapeLibraryStore: ObservableObject {
     public static let autoHelperDisabledKey = "MCDisableAutoLoginHelper"
     
     public static func resolveHelperBinaryPath() -> String? {
+        let installedBundleHelper = "/Applications/CapeFlow.app/Contents/Library/LoginItems/CapeFlowHelper.app/Contents/MacOS/capeflow-cli"
+        if FileManager.default.isExecutableFile(atPath: installedBundleHelper) {
+            return installedBundleHelper
+        }
+        let localBundleHelper = Bundle.main.bundleURL
+            .appendingPathComponent("Contents/Library/LoginItems/CapeFlowHelper.app/Contents/MacOS/capeflow-cli").path
+        if FileManager.default.isExecutableFile(atPath: localBundleHelper) {
+            return localBundleHelper
+        }
         let installedAppHelper = "/Applications/CapeFlow.app/Contents/MacOS/capeflow-cli"
         if FileManager.default.isExecutableFile(atPath: installedAppHelper) {
             return installedAppHelper

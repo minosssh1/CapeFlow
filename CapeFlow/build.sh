@@ -34,6 +34,35 @@ swiftc -O -parse-as-library \
 
 cp "$BUILD_DIR/capeflow-cli" "$APP_BUNDLE/Contents/MacOS/capeflow-cli"
 
+# Build isolated Background-Only helper sub-bundle so LaunchAgent never appears in the Dock
+HELPER_APP="$APP_BUNDLE/Contents/Library/LoginItems/CapeFlowHelper.app"
+mkdir -p "$HELPER_APP/Contents/MacOS"
+cp "$BUILD_DIR/capeflow-cli" "$HELPER_APP/Contents/MacOS/capeflow-cli"
+cat > "$HELPER_APP/Contents/Info.plist" << 'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleExecutable</key>
+    <string>capeflow-cli</string>
+    <key>CFBundleIdentifier</key>
+    <string>com.minosssh1.capeflow.helper</string>
+    <key>CFBundleName</key>
+    <string>CapeFlowHelper</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleShortVersionString</key>
+    <string>2.1.0</string>
+    <key>CFBundleVersion</key>
+    <string>210</string>
+    <key>LSBackgroundOnly</key>
+    <true/>
+    <key>LSUIElement</key>
+    <true/>
+</dict>
+</plist>
+EOF
+
 # Generate AppIcon.icns if source icons exist
 if [[ -d "$ICONSET_SRC" ]]; then
     TMP_ICONSET="/tmp/CapeFlow.iconset"
@@ -146,6 +175,8 @@ echo "🔐 4/4 Applying Ad-Hoc Hardened Runtime code signatures..."
 codesign --force --sign - --options runtime "$BUILD_DIR/capeflow-cli"
 codesign --force --sign - --options runtime "$BUILD_DIR/mousecloak"
 codesign --force --sign - --options runtime "$BUILD_DIR/mousecloakHelper"
+codesign --force --sign - --options runtime "$HELPER_APP/Contents/MacOS/capeflow-cli"
+codesign --force --deep --sign - --options runtime "$HELPER_APP"
 codesign --force --deep --sign - --options runtime "$APP_BUNDLE"
 
 echo "✅ All builds complete!"

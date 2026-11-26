@@ -194,57 +194,76 @@ public struct CapeEditorView: View {
         ZStack {
             SwissGridBackdrop()
             
-            HStack(spacing: 0) {
-                // MARK: Left Column — Flat Architectural Cursor Sidebar
-                editorSidebar
-                    .frame(width: 265)
+            VStack(spacing: 0) {
+                // Sheet Top Action Bar (ensures Done / Revert / Save / Apply are always accessible in .sheet)
+                HStack(spacing: 12) {
+                    Text("\(vm.draftPackage.name)\(vm.isDirty ? " — Edited" : "")")
+                        .font(.system(size: 13, weight: .semibold))
+                        .lineLimit(1)
+                    
+                    Spacer()
+                    
+                    HStack(spacing: 8) {
+                        if let onClose = onClose {
+                            Button("Done") { onClose() }
+                                .buttonStyle(SwissOutlineButtonStyle())
+                                .keyboardShortcut(.escape, modifiers: [])
+                        }
+                        
+                        Button("Revert") {
+                            vm.revertChanges()
+                        }
+                        .buttonStyle(SwissOutlineButtonStyle())
+                        .disabled(!vm.isDirty)
+                        
+                        Button("Save") {
+                            vm.saveChanges()
+                        }
+                        .buttonStyle(SwissOutlineButtonStyle())
+                        .keyboardShortcut("s", modifiers: .command)
+                        .disabled(!vm.isDirty)
+                        
+                        Button("Apply") {
+                            vm.saveAndApply()
+                        }
+                        .buttonStyle(SwissSolidButtonStyle())
+                    }
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 9)
+                .background(SwissPalette.elevated(colorScheme))
                 
                 Rectangle()
                     .fill(SwissPalette.hairline(colorScheme))
-                    .frame(width: 1)
+                    .frame(height: 1)
                 
-                // MARK: Right Column — Detail Inspector
-                Group {
-                    switch vm.selection {
-                    case .capeProperties:
-                        capePropertiesEditor
-                    case .cursor(let id):
-                        if let idx = vm.orderedCursors.firstIndex(where: { $0.id == id }) {
-                            cursorDetailEditor(index: idx)
-                        } else {
+                HStack(spacing: 0) {
+                    // MARK: Left Column — Flat Architectural Cursor Sidebar
+                    editorSidebar
+                        .frame(width: 265)
+                    
+                    Rectangle()
+                        .fill(SwissPalette.hairline(colorScheme))
+                        .frame(width: 1)
+                    
+                    // MARK: Right Column — Detail Inspector
+                    Group {
+                        switch vm.selection {
+                        case .capeProperties:
                             capePropertiesEditor
+                        case .cursor(let id):
+                            if let idx = vm.orderedCursors.firstIndex(where: { $0.id == id }) {
+                                cursorDetailEditor(index: idx)
+                            } else {
+                                capePropertiesEditor
+                            }
                         }
                     }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        // Top Toolbar kept untouched
-        .toolbar {
-            ToolbarItemGroup(placement: .primaryAction) {
-                if let onClose = onClose {
-                    Button("Done") { onClose() }
-                }
-                
-                Button("Revert") {
-                    vm.revertChanges()
-                }
-                .disabled(!vm.isDirty)
-                
-                Button("Save") {
-                    vm.saveChanges()
-                }
-                .keyboardShortcut("s", modifiers: .command)
-                .disabled(!vm.isDirty)
-                
-                Button("Apply") {
-                    vm.saveAndApply()
-                }
-                .buttonStyle(.borderedProminent)
-            }
-        }
-        .navigationTitle("\(vm.draftPackage.name)\(vm.isDirty ? " — Edited" : "")")
-        .frame(minWidth: 860, minHeight: 580)
+        .frame(minWidth: 840, idealWidth: 880, minHeight: 500, idealHeight: 540)
         .alert("CapeFlow", isPresented: Binding(
             get: { vm.alertMessage != nil },
             set: { if !$0 { vm.alertMessage = nil } }
